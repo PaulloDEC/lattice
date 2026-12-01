@@ -109,6 +109,7 @@ void config_load(const char *path)
         while (*v == ' ') v++;
         if (!strcmp(k, "hud")) g_port.hud_off = !strcmp(v, "off");
         else if (!strcmp(k, "aspect")) g_port.wide = !strcmp(v, "16:9");
+        else if (!strcmp(k, "pad_turbo_fire")) g_port.pad_turbo_fire = !strcmp(v, "on");
         else if (!strcmp(k, "music")) g_port.music = !strcmp(v, "sbpro") ? MUS_SBPRO : !strcmp(v, "gm") ? MUS_GM : MUS_ADLIB;
         else if (!strcmp(k, "display")) { if (!strcmp(v, "fullscreen")) g_port.display = 0; else { int n = atoi(v); if (n >= 2 && n <= 8) g_port.display = n; } }
         else if (!strcmp(k, "framerate")) { for (int i = 0; i < FR_COUNT; i++) if (!strcmp(v, k_fr[i])) g_port.framerate = i; }
@@ -137,6 +138,7 @@ void config_save(const char *path)
     fprintf(f, "music=%s\n", g_port.music == MUS_SBPRO ? "sbpro" : g_port.music == MUS_GM ? "gm" : "adlib");
     if (g_port.display) fprintf(f, "display=%dx\n", g_port.display); else fprintf(f, "display=fullscreen\n");
     fprintf(f, "hud=%s\naspect=%s\nframerate=%s\n", g_port.hud_off ? "off" : "classic", g_port.wide ? "16:9" : "4:3", k_fr[g_port.framerate]);
+    fprintf(f, "pad_turbo_fire=%s\n", g_port.pad_turbo_fire ? "on" : "off");
     for (int a = 0; a < BIND_ACTIONS; a++) for (int s = 0; s < BIND_SLOTS; s++)
         fprintf(f, "key_%s%s=%s\n", k_bind_key[a], s ? "2" : "", g_port.key[a][s] ? SDL_GetScancodeName((SDL_Scancode)g_port.key[a][s]) : "-");
     for (int a = 0; a < BIND_ACTIONS; a++) for (int s = 0; s < BIND_SLOTS; s++)

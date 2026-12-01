@@ -22,6 +22,7 @@ typedef struct PortSettings {
     int hud_off;                          /* HUD style: 0 Classic, 1 Off */
     int wide;                             /* aspect ratio: 0 4:3, 1 16:9 */
     int framerate;                        /* FR_* */
+    int pad_turbo_fire;                   /* repeat while either controller Fire binding is held */
     int music;                            /* music device while music is on: MUS_* */
     int display;                          /* display size: 0 = fullscreen, 2..8 = window of that many times 320 x 240 */
     int key[BIND_ACTIONS][BIND_SLOTS];    /* keyboard: SDL_Scancode, 0 = none */

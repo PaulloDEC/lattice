@@ -117,7 +117,8 @@ static void menu_setup(int id)        /* 06B8:0B21 */
         snprintf(s_opt[5], sizeof s_opt[5], "Aspect ratio: %s", g_port.wide ? "16:9" : "4:3");
         snprintf(s_opt[6], sizeof s_opt[6], "Framerate: %s~", config_framerate_name(g_port.framerate));
         strcpy(s_opt[7], "Game playing speed"); strcpy(s_opt[8], "Keyboard remap"); strcpy(s_opt[9], "Controller remap");
-        { static const char *it[10]; for (int i = 0; i < 10; i++) it[i] = s_opt[i]; set_items(it, 10, 1, 0); } break;
+        snprintf(s_opt[10], sizeof s_opt[10], "Controller turbo fire: %s", g_port.pad_turbo_fire ? "On" : "Off");
+        { static const char *it[11]; for (int i = 0; i < 11; i++) it[i] = s_opt[i]; set_items(it, 11, 1, 0); } break;
     case MENU_DISPLAY: {              /* window multiples that fit the display, then fullscreen */
         static char l[8][20]; static const char *it[10];
         int mx = g_front.display_max ? g_front.display_max() : 4, n = 0;
@@ -741,9 +742,12 @@ static void options_loop(void)
         case 4: if ((c = choose(MENU_HUD, g_port.hud_off)) >= 0) { g_port.hud_off = c; port_apply(); } break;
         case 5: if ((c = choose(MENU_ASPECT, g_port.wide)) >= 0) { g_port.wide = c; port_apply(); } break;
         case 6: if ((c = choose(MENU_FRAMERATE, g_port.framerate)) >= 0) { g_port.framerate = c; port_apply(); } break;
-        case 7: if ((c = choose(MENU_SPEED, g_game_speed)) >= 0) g_game_speed = (int16_t)c; break;
+        case 7:
+            if ((c = choose(MENU_SPEED, g_game_speed)) >= 0) { g_game_speed = (int16_t)c; settings_save(); }
+            break;
         case 8: remap_screen(0); break;
         case 9: remap_screen(1); break;
+        case 10: g_port.pad_turbo_fire = !g_port.pad_turbo_fire; port_apply(); break;
         default: settings_save(); return;
         }
         if (g_front.quit && g_front.quit()) return;

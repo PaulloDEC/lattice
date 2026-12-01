@@ -35,6 +35,8 @@ typedef struct InputState {
     uint8_t fire;          /* 70AA, latch 70A5 */
     uint8_t up, up2;       /* 70AE, 70AF, latch 70A7 (two flags, same trigger) */
     uint8_t latch_jump, latch_fire, latch_up;
+    uint8_t pad_turbo_fire; /* a controller Fire binding is held and turbo is enabled */
+    uint8_t pad_turbo_wait; /* gameplay ticks until the next controller repeat */
 
     /* --- fixed keys ---------------------------------------------------------- */
     uint8_t esc;           /* 70A8  level: 1 while ESC held */
