@@ -281,7 +281,7 @@ static void pump(void)
         if (e.type == SDL_QUIT) g_quit = 1;
         else if (e.type == SDL_WINDOWEVENT) {
             if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) s_mouse_activity = SDL_GetTicks();
-            else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST && g_port.pad_turbo_fire) pad_release_all();
+            else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST && g_port.turbo_fire) pad_release_all();
         }
         else if ((e.type == SDL_MOUSEMOTION && (e.motion.xrel || e.motion.yrel)) ||
                  e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEWHEEL)
@@ -354,15 +354,21 @@ static void vb_set(int vb, int src, int down)
 {
     int was = vb_held(vb);
     if (down) s_vb_src[vb][src >> 6] |= 1ull << (src & 63); else s_vb_src[vb][src >> 6] &= ~(1ull << (src & 63));
-    int turbo_was = g_in.pad_turbo_fire;
-    if (vb == VB_FIRE && src < PAD_CODES)
-        g_in.pad_turbo_fire = g_port.pad_turbo_fire && s_vb_src[VB_FIRE][0] != 0;
-    if (was != vb_held(vb)) vb_emit(vb, !was);
-    else if (turbo_was != g_in.pad_turbo_fire) interp_input_changed();
+    int held = vb_held(vb);
+    int turbo_was = g_in.turbo_fire_rate;
+    if (vb == VB_FIRE) {
+        int rate = g_port.turbo_fire && held ? g_port.turbo_fire + 2 : 0;
+        if (rate != turbo_was) {
+            g_in.turbo_fire_rate = (uint8_t)rate;
+            g_in.turbo_phase = rate ? TURBO_TICKS : 0;
+        }
+    }
+    if (was != held) vb_emit(vb, held);
+    else if (turbo_was != g_in.turbo_fire_rate) interp_input_changed();
 }
 static void input_release_all(void)
 {
-    g_in.pad_turbo_fire = 0;
+    g_in.turbo_fire_rate = g_in.turbo_phase = 0;
     for (int vb = 0; vb < VB_COUNT; vb++) if (vb_held(vb)) { memset(s_vb_src[vb], 0, sizeof s_vb_src[vb]); vb_emit(vb, 0); }
     memset(s_axis, 0, sizeof s_axis);
 }
