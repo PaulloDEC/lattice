@@ -88,6 +88,7 @@ static void blit(int mode, int clip, int sheet, int wrap, int x, int y, int anim
     uint16_t idx = (uint16_t)(a0 * 110 + a4 * 20 + a5);      /* word index into the frame table */
     if (a0 < 0 || a0 >= SPR_SHEETS || idx + 40u >= SPR_TAB_WORDS) return;  /* original: no check */
     const uint8_t *s = g_spr.stream[a0];
+    if (!s) return;
     uint16_t pos = g_spr.tab[idx];
     uint16_t src = mode == 0 ? (uint16_t)(g_spr.base[a0] + g_spr.tab[idx + 40])
                              : (mode == 1 ? g_spr.marker0 : g_spr.marker1);

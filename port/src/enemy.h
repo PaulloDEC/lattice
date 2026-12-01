@@ -11,6 +11,8 @@
 #include <stdint.h>
 
 #define ENEMY_SLOTS 8
+#define ENEMY_INFO_FIRST 106
+#define ENEMY_DEFS 10
 typedef struct Enemies {
     int16_t bf64[ENEMY_SLOTS];  /* ? 0 at spawn                                   */
     int16_t hp_max[ENEMY_SLOTS];/* BF74 hit points at spawn                       */
