@@ -205,9 +205,12 @@ void level_player_tiles(void)
                 if (use == 2) g_lv.key1 = 0;
                 if (use == 3) g_lv.key2 = 0;
             } else if (v >= 0x74 && v <= 0x16d && i == 0) {         /* spawn trigger */
+                const int16_t *group = g_spawn_groups[v - 0x74];
                 for (int m = 0; m < 8; m++) {
-                    int c = g_spawn_groups[v - 0x74][8 + m];   /* record = 8 words of definitions, then the 8 map cells */
-                    if (info_get(c) == 0x7530) continue;
+                    if (group[m] == -1) continue;                   /* unused entry may still name a cell */
+                    int c = group[8 + m];
+                    int def = info_get(c) - ENEMY_INFO_FIRST;
+                    if (def < 0 || def >= ENEMY_DEFS) continue;
                     for (int j = 0; j < 32; j++) {
                         if (g_en.pending[j] != -1) continue;
                         int ok = 1;
