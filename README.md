@@ -1,4 +1,4 @@
-<img width="900" height="216" alt="lattice_logo_git" src="https://github.com/user-attachments/assets/e18e6ae8-0785-4fd1-9b77-d18c216aa47b" />
+<img height="216" alt="lattice_logo_git" src="https://github.com/user-attachments/assets/e18e6ae8-0785-4fd1-9b77-d18c216aa47b" />
 
 # Lattice - An Enhanced PC Port of Apogee's "Hocus Pocus"
 
