@@ -1,6 +1,8 @@
-**AI Disclosure: This entire project was created by Anthrophic's Claude AI. A human told it what to make and tested the results, but that's all he did.**
+<img width="900" height="216" alt="lattice_logo_git" src="https://github.com/user-attachments/assets/e18e6ae8-0785-4fd1-9b77-d18c216aa47b" />
 
-# Lattice is an enhanced PC port of Apogee's “Hocus Pocus”, built on top of a full decompilation of the game. #
+# Lattice - An Enhanced PC Port of Apogee's "Hocus Pocus"
+
+**AI Disclosure: Pretty much the entire project was created by Claude AI. Widescreen-enhanced artwork and custom HUDs are the exception.**
 
 To play you’ll only need one file from the **full version** of Hocus Pocus: “HOCUS.DAT”, which should be approximately 6mb in size. Drop that file in the same location as the new .EXE from Github and you’ll be good to go. I’ve tested using the GOG version, but as long as you’re using the full version, i.e. not shareware, it shouldn’t vary.
 
