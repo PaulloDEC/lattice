@@ -959,3 +959,11 @@ run-ahead 0 vs 1 identical (E2L4, wide).
   after Right moved to D = no input; Ctrl jumps, Ctrl after Jump moved to Space = no input, Space = the same jump; S as
   2nd fire = Alt; pad A jumps, B with jump=B = the same jump, A then = nothing; RT = X.  Remap screen: capture, move
   (Ctrl to Fire empties Jump), clear; HOCUS.CFG round trip and an old-format file.
+
+## 55. Linux build: glibc compatibility
+
+* A Linux program needs at least the glibc version it was built with.  GitHub's `ubuntu-latest` moved to a newer
+  Ubuntu, and its builds required GLIBC_2.43 ("version 'GLIBC_2.43' not found" on Pop!_OS).  The Linux job now builds
+  in an `ubuntu:22.04` container (glibc 2.35, SDL 2.0.20), so the program runs on Ubuntu / Pop!_OS 22.04 and newer;
+  the job prints the newest glibc version the program needs.  All sources compile against SDL 2.0.20; the one newer
+  name (`SDL_HINT_WINDOWS_DPI_AWARENESS`, 2.24) is now passed as its string.
