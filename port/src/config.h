@@ -6,6 +6,8 @@
 #define HOCUS_CONFIG_H
 
 enum { FR_ORIGINAL, FR_30, FR_60, FR_120, FR_DISPLAY, FR_COUNT };
+enum { TURBO_OFF, TURBO_15X, TURBO_2X, TURBO_25X, TURBO_3X, TURBO_COUNT };
+extern const char *const g_turbo_rate_name[TURBO_COUNT];
 enum { MUS_ADLIB, MUS_SBPRO, MUS_GM, MUS_COUNT };   /* mono FM, stereo FM (the original's Sound Blaster Pro path), General MIDI */
 /* Remappable actions, the same for the keyboard and the controller; two bindings each */
 enum { BIND_LEFT, BIND_RIGHT, BIND_UP, BIND_DOWN, BIND_JUMP, BIND_FIRE, BIND_LOOKUP, BIND_LOOKDOWN, BIND_PAUSE, BIND_ACTIONS };
@@ -22,6 +24,7 @@ typedef struct PortSettings {
     int hud_off;                          /* HUD style: 0 Classic, 1 Off */
     int wide;                             /* aspect ratio: 0 4:3, 1 16:9 */
     int framerate;                        /* FR_* */
+    int turbo_fire;                       /* TURBO_* repeat setting for mapped Fire controls */
     int music;                            /* music device while music is on: MUS_* */
     int display;                          /* display size: 0 = fullscreen, 2..8 = window of that many times 320 x 240 */
     int key[BIND_ACTIONS][BIND_SLOTS];    /* keyboard: SDL_Scancode, 0 = none */

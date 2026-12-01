@@ -21,6 +21,7 @@ enum Action {
 };
 
 #define KEY_TABLE_SIZE 18
+#define TURBO_TICKS 6
 
 typedef struct InputState {
     /* --- bound actions: set on make, cleared on break ---------------------- */
@@ -35,6 +36,8 @@ typedef struct InputState {
     uint8_t fire;          /* 70AA, latch 70A5 */
     uint8_t up, up2;       /* 70AE, 70AF, latch 70A7 (two flags, same trigger) */
     uint8_t latch_jump, latch_fire, latch_up;
+    uint8_t turbo_fire_rate; /* fire attempts per six gameplay ticks while held, or zero */
+    uint8_t turbo_phase;     /* accumulated progress toward the next repeat */
 
     /* --- fixed keys ---------------------------------------------------------- */
     uint8_t esc;           /* 70A8  level: 1 while ESC held */

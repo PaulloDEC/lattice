@@ -30,7 +30,8 @@ void input_init_defaults(void)
 void input_reset(void)
 {
     g_in.up = g_in.up2 = g_in.down = g_in.left = g_in.right = 0;
-    g_in.jump = g_in.fire = 0;
+    g_in.jump = g_in.fire = g_in.turbo_fire_rate = 0;
+    g_in.turbo_phase = 0;
     g_in.scroll_up = g_in.scroll_down = g_in.esc = 0;
     g_in.latch_jump = g_in.latch_fire = g_in.latch_up = 1;
     g_in.hot_v = g_in.hot_s = g_in.hot_m = g_in.hot_c = 0;

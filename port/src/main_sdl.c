@@ -102,6 +102,18 @@ static void pad_remapped(void);
  * DPI-aware on Windows (see main), so N x means N screen pixels per game pixel and the picture stays sharp. */
 static int s_display_shown = -1;                  /* what the window was last set to (resizing by hand is left alone) */
 static int s_last_window = 3;                     /* what Alt+Enter returns to from fullscreen */
+static Uint32 s_mouse_activity;
+enum { FULLSCREEN_CURSOR_IDLE_MS = 2000 };
+
+static void update_cursor(Uint32 now, Uint32 window_flags)
+{
+    Uint32 fullscreen_focus = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_INPUT_FOCUS;
+    int hide = (window_flags & fullscreen_focus) == fullscreen_focus &&
+               now - s_mouse_activity >= FULLSCREEN_CURSOR_IDLE_MS;
+    int visible = hide ? SDL_DISABLE : SDL_ENABLE;
+    if (SDL_ShowCursor(SDL_QUERY) != visible) SDL_ShowCursor(visible);
+}
+
 static int display_max(void)                      /* the largest N x window that fits the desktop (2..8) */
 {
     SDL_Rect r; int top = 0, left = 0, bottom = 0, right = 0, n;
@@ -123,6 +135,8 @@ static void apply_display(void)
         s_last_window = g_port.display;
     } else SDL_SetWindowFullscreen(g_win, SDL_WINDOW_FULLSCREEN_DESKTOP);
     s_display_shown = g_port.display;
+    s_mouse_activity = SDL_GetTicks();
+    update_cursor(s_mouse_activity, SDL_GetWindowFlags(g_win));
 }
 static SDL_AudioDeviceID g_audio; static int s_audio_rate = 44100;
 /* General MIDI: the player's own SoundFont (HOCUS.SF2) if there is one, else the one shipped with the game */
@@ -265,6 +279,13 @@ static void pump(void)
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) g_quit = 1;
+        else if (e.type == SDL_WINDOWEVENT) {
+            if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) s_mouse_activity = SDL_GetTicks();
+            else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST && g_port.turbo_fire) pad_release_all();
+        }
+        else if ((e.type == SDL_MOUSEMOTION && (e.motion.xrel || e.motion.yrel)) ||
+                 e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEWHEEL)
+            s_mouse_activity = SDL_GetTicks();
         else if (e.type == SDL_CONTROLLERDEVICEADDED) pad_open_first();
         else if (e.type == SDL_CONTROLLERDEVICEREMOVED) {
             if (s_pad && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(s_pad))) { pad_release_all(); SDL_GameControllerClose(s_pad); s_pad = NULL; pad_open_first(); }
@@ -303,6 +324,7 @@ static void pump(void)
             if (sc) game_key(e.type == SDL_KEYDOWN ? sc : (uint8_t)(sc | 0x80));
         }
     }
+    if (g_win) update_cursor(SDL_GetTicks(), SDL_GetWindowFlags(g_win));
 }
 
 /* ---- remappable input: keyboard and game controller (SDL GameController: Xbox-style layout, so the Steam Deck and most pads work) ----
@@ -332,10 +354,21 @@ static void vb_set(int vb, int src, int down)
 {
     int was = vb_held(vb);
     if (down) s_vb_src[vb][src >> 6] |= 1ull << (src & 63); else s_vb_src[vb][src >> 6] &= ~(1ull << (src & 63));
-    if (was != vb_held(vb)) vb_emit(vb, !was);
+    int held = vb_held(vb);
+    int turbo_was = g_in.turbo_fire_rate;
+    if (vb == VB_FIRE) {
+        int rate = g_port.turbo_fire && held ? g_port.turbo_fire + 2 : 0;
+        if (rate != turbo_was) {
+            g_in.turbo_fire_rate = (uint8_t)rate;
+            g_in.turbo_phase = rate ? TURBO_TICKS : 0;
+        }
+    }
+    if (was != held) vb_emit(vb, held);
+    else if (turbo_was != g_in.turbo_fire_rate) interp_input_changed();
 }
 static void input_release_all(void)
 {
+    g_in.turbo_fire_rate = g_in.turbo_phase = 0;
     for (int vb = 0; vb < VB_COUNT; vb++) if (vb_held(vb)) { memset(s_vb_src[vb], 0, sizeof s_vb_src[vb]); vb_emit(vb, 0); }
     memset(s_axis, 0, sizeof s_axis);
 }
@@ -749,7 +782,7 @@ int main(int argc, char **argv)
     g_loop_hooks.frame = frame_hook; g_loop_hooks.quit_menu = quit_menu; g_loop_hooks.menu_f1 = f_help; g_loop_hooks.menu_f2 = f_save; g_loop_hooks.menu_f3 = f_load; g_loop_hooks.menu_f10 = f_quit; g_loop_hooks.menu_v = f_vol; g_loop_hooks.pause_game = pause_game; g_loop_hooks.end_screen = end_screen; g_loop_hooks.wait_key = wait_key;
     interp_install(); apply_port(0); interp_set_runahead(runahead); interp_set_check(s_check);
     s_tick_shown_inner = g_loop_hooks.tick_shown; g_loop_hooks.tick_shown = tick_shown_main;
-    g_difficulty = 1; g_game_speed = 0; g_joy_enabled = 0; g_lv.mana = 1;
+    g_difficulty = 1; g_joy_enabled = 0; g_lv.mana = 1;
     g_episode = (int16_t)episode; g_lv.level_icon = (int16_t)level;
     (void)s_frames_left;
 

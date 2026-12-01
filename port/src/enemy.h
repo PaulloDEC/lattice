@@ -70,6 +70,7 @@ typedef struct Shots {
     int16_t up[SHOT_SLOTS];     /* CEC6  1 = flies upwards                                  */
     int16_t dir[SHOT_SLOTS];    /* CEB2  facing at fire time (0 = right, 1 = left)          */
     int16_t cursor;             /* CEB0  scratch: slot found by the fire code               */
+    uint8_t render_bank[SHOT_SLOTS]; /* alternates on allocation for sprite interpolation */
 } Shots;
 extern Shots g_shots;
 extern int16_t g_kills;         /* DS:CE6C enemies killed this level */

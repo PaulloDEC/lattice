@@ -16,6 +16,7 @@ static const char *const k_btn[] = { "A", "B", "X", "Y", "View", "Guide", "Menu"
 static const char *const k_stick[8] = { "L-Stick Left", "L-Stick Right", "L-Stick Up", "L-Stick Down",
                                         "R-Stick Left", "R-Stick Right", "R-Stick Up", "R-Stick Down" };
 static const char *const k_fr[FR_COUNT] = { "original", "30", "60", "120", "display" };
+const char *const g_turbo_rate_name[TURBO_COUNT] = { "Off", "1.5x", "2x", "2.5x", "3x" };
 
 void config_default_keys(void)            /* the original's keys (DS:1558) + P for pause */
 {
@@ -109,6 +110,11 @@ void config_load(const char *path)
         while (*v == ' ') v++;
         if (!strcmp(k, "hud")) g_port.hud_off = !strcmp(v, "off");
         else if (!strcmp(k, "aspect")) g_port.wide = !strcmp(v, "16:9");
+        else if (!strcmp(k, "turbo_fire") || !strcmp(k, "pad_turbo_fire")) {
+            g_port.turbo_fire = !strcmp(v, "on") ? TURBO_3X : TURBO_OFF;
+            for (int i = TURBO_15X; i < TURBO_COUNT; i++)
+                if (!strcmp(v, g_turbo_rate_name[i])) g_port.turbo_fire = i;
+        }
         else if (!strcmp(k, "music")) g_port.music = !strcmp(v, "sbpro") ? MUS_SBPRO : !strcmp(v, "gm") ? MUS_GM : MUS_ADLIB;
         else if (!strcmp(k, "display")) { if (!strcmp(v, "fullscreen")) g_port.display = 0; else { int n = atoi(v); if (n >= 2 && n <= 8) g_port.display = n; } }
         else if (!strcmp(k, "framerate")) { for (int i = 0; i < FR_COUNT; i++) if (!strcmp(v, k_fr[i])) g_port.framerate = i; }
@@ -137,6 +143,7 @@ void config_save(const char *path)
     fprintf(f, "music=%s\n", g_port.music == MUS_SBPRO ? "sbpro" : g_port.music == MUS_GM ? "gm" : "adlib");
     if (g_port.display) fprintf(f, "display=%dx\n", g_port.display); else fprintf(f, "display=fullscreen\n");
     fprintf(f, "hud=%s\naspect=%s\nframerate=%s\n", g_port.hud_off ? "off" : "classic", g_port.wide ? "16:9" : "4:3", k_fr[g_port.framerate]);
+    fprintf(f, "turbo_fire=%s\n", g_port.turbo_fire ? g_turbo_rate_name[g_port.turbo_fire] : "off");
     for (int a = 0; a < BIND_ACTIONS; a++) for (int s = 0; s < BIND_SLOTS; s++)
         fprintf(f, "key_%s%s=%s\n", k_bind_key[a], s ? "2" : "", g_port.key[a][s] ? SDL_GetScancodeName((SDL_Scancode)g_port.key[a][s]) : "-");
     for (int a = 0; a < BIND_ACTIONS; a++) for (int s = 0; s < BIND_SLOTS; s++)

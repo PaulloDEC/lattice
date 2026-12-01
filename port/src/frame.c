@@ -44,15 +44,22 @@ void frame_controls(int mode)
         if (!jump) { g_in.jump = 0; g_in.latch_jump = 1; }
         if (jump && g_in.latch_jump) { g_in.jump = 1; g_in.latch_jump = 0; }
     }
-    /* fire */
-    if (!g_lv.teleport && g_in.fire) {
+    /* Turbo only repeats the Fire input. All requests use the stock mana limit. */
+    int repeat_fire = 0;
+    if (mode != 2 && g_in.turbo_fire_rate) {
+        repeat_fire = g_in.turbo_phase >= TURBO_TICKS;
+        if (repeat_fire) g_in.turbo_phase -= TURBO_TICKS;
+        g_in.turbo_phase += g_in.turbo_fire_rate;
+    }
+    if (!g_lv.teleport && (g_in.fire || repeat_fire)) {
         if (mode == 1) g_frame.rec[3] = 1;
         if (!g_lv.potion_timer) g_in.fire = 0;
         g_shots.cursor = 0;
-        while (g_shots.cursor < 10 && g_shots.x[g_shots.cursor] != -99) g_shots.cursor++;
-        if (g_shots.cursor < 10 && g_shots.count < g_lv.mana) {
+        while (g_shots.cursor < SHOT_SLOTS && g_shots.x[g_shots.cursor] != -99) g_shots.cursor++;
+        if (g_shots.cursor < SHOT_SLOTS && g_shots.count < g_lv.mana) {
             int s = g_shots.cursor;
             g_shots.count++;
+            g_shots.render_bank[s] ^= 1;
             if (g_lv.ce94) { g_lv.ce94--; g_shots.power[s] = 1; } else g_shots.power[s] = 0;
             if (g_frame.up_held) {
                 g_shots.up[s] = 1; g_shots.x[s] = (int16_t)(g_cam.pscreen_x + 1); g_fx.e_y[s] = g_cam.pscreen_y;
@@ -94,6 +101,8 @@ void shots_update(void)
     for (int s = 0; s < SHOT_SLOTS; s++) {
         if (g_shots.x[s] == -99) continue;
         int x = g_shots.x[s], y = g_fx.e_y[s];
+        /* Reused slots must not blend from the previous bolt's position. */
+        int render_tag = TAG_SHOT + s + g_shots.render_bank[s] * SHOT_SLOTS;
         uint16_t di = (uint16_t)((int16_t)((y / 16 + g_cam.cam_row) * 240) + x / 4 + g_cam.cam_col);
         if (g_shots.up[s]) {
             if (g_shots.dir[s]) di++;
@@ -107,7 +116,7 @@ void shots_update(void)
             g_fx.e_y[s] = (int16_t)(y - 0x10);
             y = g_fx.e_y[s];
             if (x > 0x4F + g_view_ext.right || y < g_view_ext.top) { shot_free(s); continue; }
-            g_rec_tag = TAG_SHOT + s;
+            g_rec_tag = render_tag;
             fx_draw(0, (int16_t)g_spr.hdr[0][23], x, y, g_shots.dir[s],
                     (int16_t)(g_spr.hdr[0][26] + (g_shots.power[s] ? 3 : 1)));
             g_rec_tag = 0;
@@ -123,7 +132,7 @@ void shots_update(void)
             if (fg_rd(di) != 0xFF || fg_rd(di + 1) != 0xFF) { fx_spawn_burst(x * 4 + 0x18, y + 0xA); shot_free(s); continue; }
             x += 4; g_shots.x[s] = (int16_t)x;
             if (x > 0x4F + g_view_ext.right || y < g_view_ext.top) { shot_free(s); continue; }
-            g_rec_tag = TAG_SHOT + s;
+            g_rec_tag = render_tag;
             fx_draw(0, (int16_t)g_spr.hdr[0][23], x, y, g_shots.dir[s],
                     (int16_t)(g_spr.hdr[0][26] + (g_shots.power[s] ? 2 : 0)));
             g_rec_tag = 0;
@@ -136,7 +145,7 @@ void shots_update(void)
             if (fg_rd(di - 1) != 0xFF || fg_rd(di) != 0xFF) { fx_spawn_burst(x * 4 + 1, y + 2); shot_free(s); continue; }
             x -= 4; g_shots.x[s] = (int16_t)x;
             if (x < -3 + g_view_ext.left || y < g_view_ext.top) { shot_free(s); continue; }
-            g_rec_tag = TAG_SHOT + s;
+            g_rec_tag = render_tag;
             fx_draw(0, (int16_t)g_spr.hdr[0][23], x, y, g_shots.dir[s],
                     (int16_t)(g_spr.hdr[0][26] + (g_shots.power[s] ? 2 : 0)));
             g_rec_tag = 0;
