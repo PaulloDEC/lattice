@@ -34,7 +34,7 @@ static void init(void)
     ADD(g_cam); ADD(g_view_ext);
     ADD(g_fx);
     ADD(g_en); ADD(g_shots); ADD(g_enemy_sound_deadline); ADD(g_boss_phase); ADD(g_kills); ADD(g_enemy_fire_chance); ADD(g_difficulty);
-    ADD(g_mv); ADD(g_joy); ADD(g_frame); ADD(g_shot_block_tile); ADD(g_demo_playback);
+    ADD(g_mv); ADD(g_joy); ADD(g_frame); ADD(g_turbo_count); ADD(g_shot_block_tile); ADD(g_demo_playback);
     ADD(g_in);
     ADD(g_spawn_groups); ADD(g_levers); ADD(g_doors1); ADD(g_doors2); ADD(g_lv); ADD(g_teleporters); ADD(g_tile_items); ADD(g_hints);
     ADD(g_demo_buf); ADD(g_demo_len); ADD(g_enemies_total); ADD(g_sprite_ids); ADD(g_episode);

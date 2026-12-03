@@ -33,6 +33,12 @@ typedef struct FrameState {
     uint8_t landed;       /* bp-0xF  set when the player walked off a ledge; the landing sound plays on touch-down */
 } FrameState;
 extern FrameState g_frame;
+/* port: Turbo fire.  g_turbo_fire = Fire is held on a device with Turbo fire on (set by the input layer); while it is,
+ * frame_controls gives the game a new fire press every TURBO_TICKS ticks - a very fast tapper, never faster: each press
+ * still only shoots when the game allows another bolt (count < mana), and the rapid-fire potion (every tick) stays faster. */
+#define TURBO_TICKS 2
+extern int g_turbo_fire;
+extern int16_t g_turbo_count;             /* ticks since the last turbo press (saved with the game state for run-ahead) */
 
 /* 0BA5:54AC..5824: record / play back demo input, apply joystick, fire a player shot, tick the potion timer.
  * mode: 0 normal, 1 recording a demo, 2 playing one back. */

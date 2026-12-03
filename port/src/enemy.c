@@ -102,7 +102,13 @@ void enemy_spawn_pending(void)
         int16_t info = g_map_info[cell];
         int16_t row = I16(cell / MAP_COLS), col = I16(cell % MAP_COLS);   /* signed idiv, as the original */
         if (info == 0x7530) continue;
-        if (enemy_spawn(I16(info - 106), I16(col << 2), I16(row << 4), cell)) g_pending_cell[i] = -1;
+        /* port: a spawn trigger's unused slot can point at a cell that holds no enemy (E1L5 trigger 124 -> cell 13340 = trigger
+         * 125, "definition 19"; E4L1 trigger 121 -> two cells holding 38).  The original spawns it anyway, reading past the
+         * level's 6 definitions and drawing a sprite sheet that was never loaded - harmless garbage in DOS, a crash here.  Only a
+         * definition the level loaded (0..5, present) spawns; any other entry is dropped, as a spawn would have freed it. */
+        int def = info - 106;
+        if (def < 0 || def >= 6 || g_enemy_defs[def * 12] == -1) { g_pending_cell[i] = -1; continue; }
+        if (enemy_spawn(I16(def), I16(col << 2), I16(row << 4), cell)) g_pending_cell[i] = -1;
     }
 }
 

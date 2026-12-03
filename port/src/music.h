@@ -59,5 +59,6 @@ void music_set_volume(int vol);                               /* 0..255 (setting
 void music_set_card(int card);                                /* AL_* or MUSIC_GM: stops the song, resets the device; GM without a SoundFont = AL_MONO */
 int  music_card(void);
 int  music_active(void);                                         /* a song is playing */
-void music_render(int16_t *out, int frames);                  /* adds stereo samples (interleaved L R) to out */
+void music_render(int16_t *out, int frames);                  /* adds stereo samples (interleaved L R) to out, clipping */
+void music_render_f(float *out, int frames);                  /* the same in float, 1.0 = full scale, no clipping (the mixer) */
 #endif

@@ -423,7 +423,7 @@ void music_set_card(int card)
     memset(s_s0, 0, sizeof s_s0); memset(s_s1, 0, sizeof s_s1);
 }
 int music_card(void) { return s_gm ? MUSIC_GM : s_card; }
-static void render_gm(int16_t *out, int frames)             /* in blocks between MIDI ticks; ticks on the same frames as the FM path */
+static void render_gm(float *out, int frames)             /* in blocks between MIDI ticks; ticks on the same frames as the FM path */
 {
     static int owed;                                         /* the tick's own frame: counted, not yet rendered */
     while (frames > 0) {
@@ -447,7 +447,7 @@ static void render_gm(int16_t *out, int frames)             /* in blocks between
     }
 }
 int music_active(void) { return midi_playing(); }
-void music_render(int16_t *out, int frames)                /* stereo: out = interleaved L R */
+void music_render_f(float *out, int frames)                /* stereo: out = interleaved L R, 1.0 = full scale; adds */
 {
     if (s_gm) { render_gm(out, frames); return; }
     int nchip = s_stereo ? 2 : 1;
@@ -460,8 +460,18 @@ void music_render(int16_t *out, int frames)                /* stereo: out = inte
         while (s_opl_frac >= 1.0) { s_opl_frac -= 1.0; for (int k = 0; k < nchip; k++) { s_s0[k] = s_s1[k]; s_s1[k] = opl_sample_chip(k); } }
         for (int side = 0; side < 2; side++) {
             int k = nchip == 2 ? side : 0;
-            int s = (int)(s_s0[k] + (s_s1[k] - s_s0[k]) * (1.0 - s_opl_frac)) * 3 + out[2 * i + side];
-            out[2 * i + side] = (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+            out[2 * i + side] += (float)((s_s0[k] + (s_s1[k] - s_s0[k]) * (1.0 - s_opl_frac)) * 3 / 32768.0);
         }
+    }
+}
+void music_render(int16_t *out, int frames)                /* the same, added to 16-bit samples with clipping (tools) */
+{
+    float b[1024];
+    while (frames > 0) {
+        int n = frames < 512 ? frames : 512;
+        for (int i = 0; i < 2 * n; i++) b[i] = out[i] / 32768.0f;
+        music_render_f(b, n);
+        for (int i = 0; i < 2 * n; i++) { float v = b[i] * 32768.0f; out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
+        out += 2 * n; frames -= n;
     }
 }

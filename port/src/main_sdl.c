@@ -30,6 +30,7 @@
 #include "sound.h"
 #include "music.h"
 #include "gm.h"
+#include "limiter.h"
 #include "enemy.h"
 #include "frame.h"
 #include "interp.h"
@@ -259,6 +260,7 @@ static void game_key(uint8_t sc)
     input_scancode(sc);
     interp_input_changed();
 }
+static Uint32 s_mouse_ticks; static int s_cursor_hidden;    /* fullscreen pointer auto-hide (pump) */
 static void pump(void)
 {
     if (!interp_ready()) tap_flush();
@@ -302,7 +304,11 @@ static void pump(void)
             }
             if (sc) game_key(e.type == SDL_KEYDOWN ? sc : (uint8_t)(sc | 0x80));
         }
+        else if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN) s_mouse_ticks = SDL_GetTicks();
     }
+    /* Fullscreen: the mouse pointer hides after 3 seconds without mouse movement and comes back when the mouse moves */
+    int hide = g_win && (SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN_DESKTOP) && SDL_GetTicks() - s_mouse_ticks > 3000;
+    if (hide != s_cursor_hidden) { SDL_ShowCursor(hide ? SDL_DISABLE : SDL_ENABLE); s_cursor_hidden = hide; }
 }
 
 /* ---- remappable input: keyboard and game controller (SDL GameController: Xbox-style layout, so the Steam Deck and most pads work) ----
@@ -328,15 +334,22 @@ static uint8_t vb_wire(int vb)
 static int is_wire(uint8_t sc) { for (int vb = 0; vb < VB_PAUSE + 1; vb++) if (vb_wire(vb) == sc) return 1; return 0; }
 static void vb_emit(int vb, int down) { uint8_t sc = vb_wire(vb); game_key(down ? sc : (uint8_t)(sc | 0x80)); }
 static int vb_held(int vb) { for (int w = 0; w < SRC_WORDS; w++) if (s_vb_src[vb][w]) return 1; return 0; }
+static void turbo_update(void)                    /* Turbo fire: Fire held by a key / pad input of a device with turbo on */
+{
+    int key = 0; for (int w = 1; w < SRC_WORDS; w++) key |= s_vb_src[VB_FIRE][w] != 0;   /* sources 64.. = keyboard */
+    g_turbo_fire = (g_port.turbo_pad && s_vb_src[VB_FIRE][0]) || (g_port.turbo_key && key);
+}
 static void vb_set(int vb, int src, int down)
 {
     int was = vb_held(vb);
     if (down) s_vb_src[vb][src >> 6] |= 1ull << (src & 63); else s_vb_src[vb][src >> 6] &= ~(1ull << (src & 63));
+    if (vb == VB_FIRE) turbo_update();
     if (was != vb_held(vb)) vb_emit(vb, !was);
 }
 static void input_release_all(void)
 {
     for (int vb = 0; vb < VB_COUNT; vb++) if (vb_held(vb)) { memset(s_vb_src[vb], 0, sizeof s_vb_src[vb]); vb_emit(vb, 0); }
+    turbo_update();
     memset(s_axis, 0, sizeof s_axis);
 }
 static void pad_release_all(void) { input_release_all(); }
@@ -421,7 +434,7 @@ static void pad_axis(int a, int v)
 static const char *s_pad_script; static int s_pad_vj = -1, s_pad_tick, s_pad_release = -1;
 /* --kev "+Right,.,-Right,+D" (test): real SDL key events through the whole input path (remapping included), one token per
  * 30 menu iterations / game frames: +Name = key down, -Name = key up (SDL scancode names), '.' = wait. */
-static const char *s_kev_script; static int s_kev_tick;
+static const char *s_kev_script; static int s_kev_tick; static int s_turbo_test;
 static void kev_script_step(void)
 {
     if (!s_kev_script || !*s_kev_script || ++s_kev_tick % 30) return;
@@ -520,15 +533,19 @@ static int ui_kbhit(void)
 }
 static void pal_entry(int entry, int slot) { uint32_t n; uint8_t *p = dat_load(entry, &n); if (p) { video_load_palette(p, n, slot, 0); free(p); } }
 static void play_sfx(int id) { if (interp_speculating()) return; SDL_LockAudioDevice(g_audio); sound_play(id); SDL_UnlockAudioDevice(g_audio); }   /* the mixer runs on the audio thread */
-static void audio_cb(void *ud, Uint8 *stream, int len)          /* stereo: the effects (mono) in the middle, the music in stereo */
+/* Stereo: the effects (mono) in the middle, the music in stereo, mixed in float and limited (limiter.c) so loud
+ * music plus effects never clip. */
+static void audio_cb(void *ud, Uint8 *stream, int len)
 {
     (void)ud; int16_t *out = (int16_t *)stream; int frames = len / 4;
-    static int16_t mono[8192];
+    static int16_t mono[2048]; static float mix[4096];
     while (frames > 0) {
-        int n = frames < 8192 ? frames : 8192;
+        int n = frames < 2048 ? frames : 2048;
         memset(mono, 0, n * 2); sound_mix(mono, n);
-        for (int i = 0; i < n; i++) out[2 * i] = out[2 * i + 1] = mono[i];
-        music_render(out, n);
+        for (int i = 0; i < n; i++) mix[2 * i] = mix[2 * i + 1] = mono[i] / 32768.0f;
+        music_render_f(mix, n);
+        limiter_process(mix, n);
+        for (int i = 0; i < 2 * n; i++) { float v = mix[i] * 32768.0f; out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
         out += 2 * n; frames -= n;
     }
 }
@@ -639,6 +656,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--smooth")) smooth = 1;
         else if (!strcmp(argv[i], "--pad-map") && i + 1 < argc) i++;     /* applied after the config (below) */
         else if (!strcmp(argv[i], "--key-map") && i + 1 < argc) i++;
+        else if (!strcmp(argv[i], "--turbo")) s_turbo_test = 1;          /* tests: Turbo fire on for both devices */
         else if (!strcmp(argv[i], "--kev") && i + 1 < argc) s_kev_script = argv[++i];
         else if (!strcmp(argv[i], "--wide")) wide = 1;
         else if (!strcmp(argv[i], "--hud-off")) hudoff = 1;
@@ -690,6 +708,7 @@ int main(int argc, char **argv)
                 for (int b = 0; b < PAD_CODES; b++)
                     if (eq && !strcmp(k, an[a]) && !strcmp(eq + 1, config_pad_name(b)) && config_pad_assignable(b)) config_bind_pad(a, 0, b);
         }
+    if (s_turbo_test) g_port.turbo_key = g_port.turbo_pad = 1;
     for (int i = 1; i + 1 < argc; i++)                /* --key-map jump2=Space (tests): a Keyboard Remap binding ("-" clears) */
         if (!strcmp(argv[i], "--key-map")) {
             static const char *an[BIND_ACTIONS] = { "left", "right", "up", "down", "jump", "fire", "look_up", "look_down", "pause" };
@@ -714,6 +733,15 @@ int main(int argc, char **argv)
     g_win = SDL_CreateWindow("Hocus Pocus", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (g_port.wide ? 428 : 320) * 2, 240 * 2,
                              SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | (g_port.display ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP));   /* sized by apply_display, then shown */
     if (!g_port.display) s_display_shown = 0;
+    {                                             /* window / taskbar icon: the 16 x 16 Lattice gem, scaled 4x with hard edges */
+        extern const uint8_t g_icon_rgba[16 * 16 * 4];
+        SDL_Surface *ic = g_win ? SDL_CreateRGBSurfaceWithFormat(0, 64, 64, 32, SDL_PIXELFORMAT_RGBA32) : NULL;
+        if (ic) {
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+                memcpy((uint8_t *)ic->pixels + y * ic->pitch + x * 4, g_icon_rgba + ((y >> 2) * 16 + (x >> 2)) * 4, 4);
+            SDL_SetWindowIcon(g_win, ic); SDL_FreeSurface(ic);
+        }
+    }
     g_ren = g_win ? SDL_CreateRenderer(g_win, -1, SDL_RENDERER_PRESENTVSYNC) : NULL;
     if (!g_ren && g_win) g_ren = SDL_CreateRenderer(g_win, -1, 0);
     if (!g_ren) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
@@ -725,7 +753,7 @@ int main(int argc, char **argv)
     { SDL_AudioSpec want, have; SDL_zero(want); want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024; want.callback = audio_cb;
       SDL_AudioDeviceID dev = g_audio = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);     /* no audio device (CI, headless): the game runs silent */
       s_audio_rate = dev ? have.freq : 44100;
-      sound_init(s_audio_rate); music_init(s_audio_rate);
+      sound_init(s_audio_rate); music_init(s_audio_rate); limiter_init(s_audio_rate);
       if (dev) { SDL_PauseAudioDevice(dev, 0); g_sound_on = 1; g_sound_hw = 1; game_set_sound_callback(play_sfx); g_loop_hooks.music = play_music; g_loop_hooks.music_off = stop_music; g_level_hooks.music = play_music; g_music_on = 1; } }
     pad_open_first();                             /* later pads are picked up by SDL_CONTROLLERDEVICEADDED */
     input_init_defaults();

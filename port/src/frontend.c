@@ -116,7 +116,7 @@ static void menu_setup(int id)        /* 06B8:0B21 */
         snprintf(s_opt[4], sizeof s_opt[4], "HUD style: %s", g_port.hud_off ? "Off" : "Classic");
         snprintf(s_opt[5], sizeof s_opt[5], "Aspect ratio: %s", g_port.wide ? "16:9" : "4:3");
         snprintf(s_opt[6], sizeof s_opt[6], "Framerate: %s~", config_framerate_name(g_port.framerate));
-        strcpy(s_opt[7], "Game playing speed"); strcpy(s_opt[8], "Keyboard remap"); strcpy(s_opt[9], "Controller remap");
+        strcpy(s_opt[7], "Game playing speed"); strcpy(s_opt[8], "Keyboard settings"); strcpy(s_opt[9], "Controller settings");
         { static const char *it[10]; for (int i = 0; i < 10; i++) it[i] = s_opt[i]; set_items(it, 10, 1, 0); } break;
     case MENU_DISPLAY: {              /* window multiples that fit the display, then fullscreen */
         static char l[8][20]; static const char *it[10];
@@ -534,6 +534,7 @@ int frontend_restore(void)
     g_lv.level_icon = (int16_t)(s_blk[0x30 + 2 * i] | s_blk[0x31 + 2 * i] << 8);
     g_difficulty = (int16_t)(s_blk[0x42 + 2 * i] | s_blk[0x43 + 2 * i] << 8);
     g_lv.score = g_score_saved = get_slot_score(i);
+    if (g_port.slot_speed[i] >= 0) g_game_speed = (int16_t)g_port.slot_speed[i];   /* port: the speed it was saved at */
     return 1;
 }
 void frontend_save(void)
@@ -566,7 +567,10 @@ void frontend_save(void)
     s_blk[0x30 + 2 * i] = (uint8_t)g_lv.level_icon; s_blk[0x31 + 2 * i] = 0;
     s_blk[0x42 + 2 * i] = (uint8_t)g_difficulty; s_blk[0x43 + 2 * i] = 0;
     { uint32_t v = g_score_saved; uint8_t *p = s_blk + 0x148 + 4 * i; p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
-    settings_save(); menu_fade_out();
+    settings_save();
+    g_port.slot_speed[i] = g_game_speed;                    /* port: the game speed goes with the save (HOCUS.CFG) */
+    if (g_front.port_apply) g_front.port_apply();
+    menu_fade_out();
 }
 
 /* ---------------------------------------------------------------- quit confirmation (06B8:2EE1, 0E52, 0FBC) */
@@ -649,7 +653,7 @@ static void remap_draw(int pad, int row, int col, int capturing)
         snprintf(b, sizeof b, "Press a %s for: %s", pad ? "button" : "key", g_bind_name[row]); centred(0x30, 5, b);
         centred(0x3C, 2, pad ? "Menu and Guide can't be used" : "Letters P M S V C lose their game shortcut");
     } else {
-        centred(0x30, 5, pad ? "Controller Remap" : "Keyboard Remap");
+        centred(0x30, 5, pad ? "Controller Settings" : "Keyboard Settings");
         centred(0x3C, 2, pad ? "Menu and Guide stay fixed" : "Esc and F1-F12 stay fixed");
     }
     for (int a = 0; a < BIND_ACTIONS; a++) {
@@ -661,7 +665,11 @@ static void remap_draw(int pad, int row, int col, int capturing)
             text_draw_grad(k_remap_col[sl], y, sel ? 4 : 2, t);
         }
     }
-    text_draw_grad(REMAP_COL0, REMAP_Y0 + BIND_ACTIONS * 10 + 4, row == BIND_ACTIONS ? 4 : 3, "Reset to defaults");
+    {                                             /* bottom row: Reset to defaults | Turbo fire (this device) */
+        int y = REMAP_Y0 + BIND_ACTIONS * 10 + 4, on = pad ? g_port.turbo_pad : g_port.turbo_key;
+        text_draw_grad(REMAP_COL0, y, row == BIND_ACTIONS && col == 0 ? 4 : 3, "Reset to defaults");
+        text_draw_grad(k_remap_col[1], y, row == BIND_ACTIONS && col == 1 ? 4 : 3, on ? "Turbo fire: On" : "Turbo fire: Off");
+    }
     if (g_front.img) g_front.img(9, 0, 0xB8);
     {
         const char *h = capturing ? (pad ? "Press MENU or ESC to cancel" : "Press ESC to cancel")
@@ -707,14 +715,15 @@ static void remap_screen(int pad)
         if (k == FK_ESC) break;
         if (k == FK_UP)    { bar_clear(remap_row_y(row)); row = row ? row - 1 : BIND_ACTIONS; redraw = 1; }
         if (k == FK_DOWN)  { bar_clear(remap_row_y(row)); row = row < BIND_ACTIONS ? row + 1 : 0; redraw = 1; }
-        if ((k == FK_LEFT || k == FK_RIGHT) && row < BIND_ACTIONS) { col ^= 1; redraw = 1; }
+        if (k == FK_LEFT || k == FK_RIGHT) { col ^= 1; redraw = 1; }
         if (k == FK_CLEAR && row < BIND_ACTIONS) {
             if (pad) config_bind_pad(row, col, PAD_NONE); else config_bind_key(row, col, 0);
             port_apply(); redraw = 1;
         }
         if (k == FK_ENTER) {
             if (row < BIND_ACTIONS) remap_capture(pad, row, col);
-            else { if (pad) config_default_pad(); else config_default_keys(); port_apply(); }
+            else if (col == 1) { if (pad) g_port.turbo_pad ^= 1; else g_port.turbo_key ^= 1; port_apply(); }   /* Turbo fire on / off */
+            else { if (pad) config_default_pad(); else config_default_keys(); port_apply(); }                 /* bindings only */
             redraw = 1;
         }
         if (redraw) remap_draw(pad, row, col, 0);

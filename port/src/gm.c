@@ -71,7 +71,7 @@ void gm_byte(int b)
     s_msg[s_len++] = (uint8_t)b;
     if (s_len == s_need) { message(); s_len = 0; }         /* running status: keep the status */
 }
-void gm_render(int16_t *out, int frames)
+void gm_render(float *out, int frames)
 {
-    if (s_tsf) tsf_render_short(s_tsf, out, frames, 1);
+    if (s_tsf) tsf_render_float(s_tsf, out, frames, 1);
 }

@@ -1,4 +1,4 @@
-name: Build Hocus
+name: Build Lattice
 
 on:
   push:
@@ -26,20 +26,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Compile hocus
+      - name: Compile Lattice
         working-directory: port
         run: make -j$(nproc)
 
       - name: Show the newest glibc version the program needs
         working-directory: port
-        run: objdump -T hocus | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1
+        run: objdump -T lattice | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1
 
       - name: Upload Linux binary
         uses: actions/upload-artifact@v4
         with:
-          name: hocus-linux
+          name: lattice-linux
           path: |
-            port/hocus
+            port/lattice
             port/GeneralUser-GS.sf2
             port/GeneralUser-GS-LICENSE.txt
 
@@ -61,16 +61,17 @@ jobs:
 
       # Compiled straight from the MSYS2 shell (not through mingw32-make): the shell turns MSYS paths such as
       # /ucrt64/include/SDL2 into Windows paths for gcc, which mingw32-make does not do.
-      - name: Compile hocus for Windows
+      - name: Compile Lattice for Windows
         shell: msys2 {0}
         working-directory: port
         run: |
           echo "SDL package: $(pacman -Qqo /ucrt64/bin/sdl2-config)"
           echo "sdl2-config: $(sdl2-config --cflags) $(sdl2-config --libs)"
-          gcc -O2 -std=c11 -Wall $(sdl2-config --cflags) -o hocus.exe src/*.c $(sdl2-config --libs) -lm
+          windres res/lattice.rc -O coff -o res/lattice_res.o
+          gcc -O2 -std=c11 -Wall $(sdl2-config --cflags) -o lattice.exe src/*.c res/lattice_res.o $(sdl2-config --libs) -lm
 
       # Every MSYS2 DLL the game needs, found with ldd rather than listed by hand: SDL2.dll, SDL3.dll when MSYS2
-      # provides SDL2 through sdl2-compat (it loads SDL3 itself, so ldd of hocus.exe doesn't show it), and whatever
+      # provides SDL2 through sdl2-compat (it loads SDL3 itself, so ldd of lattice.exe doesn't show it), and whatever
       # those link to (libiconv-2.dll, ...).  Repeated until nothing new turns up; Windows' own DLLs are left out.
       - name: Copy runtime DLLs
         shell: msys2 {0}
@@ -80,7 +81,7 @@ jobs:
           if [ -f /ucrt64/bin/SDL3.dll ]; then cp /ucrt64/bin/SDL3.dll .; fi
           while :; do
             new=0
-            for f in hocus.exe *.dll; do
+            for f in lattice.exe *.dll; do
               for d in $(ldd "$f" | awk '$3 ~ /^\/ucrt64\// { print $3 }'); do
                 b=$(basename "$d")
                 if [ ! -f "$b" ]; then cp "$d" .; new=1; fi
@@ -93,9 +94,9 @@ jobs:
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: hocus-windows
+          name: lattice-windows
           path: |
-            port/hocus*
+            port/lattice.exe
             port/*.dll
             port/GeneralUser-GS.sf2
             port/GeneralUser-GS-LICENSE.txt
@@ -124,31 +125,25 @@ jobs:
       - name: Prepare release assets
         run: |
           mkdir -p release_assets win_bundle linux_bundle
-          cp artifacts/hocus-linux/hocus linux_bundle/hocus
-          chmod +x linux_bundle/hocus
+          cp artifacts/lattice-linux/lattice linux_bundle/lattice
+          chmod +x linux_bundle/lattice
 
-          # Handle Windows output whether named hocus.exe or hocus
-          if [ -f artifacts/hocus-windows/hocus.exe ]; then
-            cp artifacts/hocus-windows/hocus.exe win_bundle/hocus.exe
-          elif [ -f artifacts/hocus-windows/hocus ]; then
-            cp artifacts/hocus-windows/hocus win_bundle/hocus.exe
-          fi
-
-          cp artifacts/hocus-windows/*.dll win_bundle/
+          cp artifacts/lattice-windows/lattice.exe win_bundle/lattice.exe
+          cp artifacts/lattice-windows/*.dll win_bundle/
 
           # General MIDI music: the SoundFont and its licence go next to the program in both downloads
           for b in win_bundle linux_bundle; do
             cp port/GeneralUser-GS.sf2 port/GeneralUser-GS-LICENSE.txt $b/
           done
 
-          (cd win_bundle && zip -r ../release_assets/hocus-windows.zip hocus.exe *.dll GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt)
-          (cd linux_bundle && zip -r ../release_assets/hocus-linux.zip hocus GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt)
+          (cd win_bundle && zip -r ../release_assets/lattice-windows.zip lattice.exe *.dll GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt)
+          (cd linux_bundle && zip -r ../release_assets/lattice-linux.zip lattice GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt)
           ls -la release_assets/
 
       - name: Create Release and upload binaries
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            release_assets/hocus-linux.zip
-            release_assets/hocus-windows.zip
+            release_assets/lattice-linux.zip
+            release_assets/lattice-windows.zip
           generate_release_notes: true

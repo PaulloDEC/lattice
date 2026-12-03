@@ -26,6 +26,8 @@ typedef struct PortSettings {
     int display;                          /* display size: 0 = fullscreen, 2..8 = window of that many times 320 x 240 */
     int key[BIND_ACTIONS][BIND_SLOTS];    /* keyboard: SDL_Scancode, 0 = none */
     int pad[BIND_ACTIONS][BIND_SLOTS];    /* controller: PAD codes above, PAD_NONE = none */
+    int slot_speed[9];                    /* game playing speed (0..2) each saved game was saved at; -1 = not known (older saves) */
+    int turbo_key, turbo_pad;             /* Turbo fire per device: holding Fire on it keeps firing (frame.h) */
     int keys_from_cfg;                    /* the keyboard bindings were in HOCUS.CFG (else taken once from HOCUS.SAV) */
 } PortSettings;
 

@@ -14,6 +14,8 @@ Joy g_joy;
 int16_t g_joy_enabled, g_demo_playback;
 const uint8_t *g_demo_data;
 FrameState g_frame;
+int g_turbo_fire;
+int16_t g_turbo_count;
 
 void frame_controls(int mode)
 {
@@ -44,6 +46,10 @@ void frame_controls(int mode)
         if (!jump) { g_in.jump = 0; g_in.latch_jump = 1; }
         if (jump && g_in.latch_jump) { g_in.jump = 1; g_in.latch_jump = 0; }
     }
+    /* port: Turbo fire - while the (real, held) fire key is down, a fresh press every TURBO_TICKS ticks */
+    if (g_turbo_fire && !g_in.latch_fire && !g_demo_playback && mode == 0) {
+        if (++g_turbo_count >= TURBO_TICKS) { g_turbo_count = 0; g_in.fire = 1; }
+    } else g_turbo_count = 0;
     /* fire */
     if (!g_lv.teleport && g_in.fire) {
         if (mode == 1) g_frame.rec[3] = 1;

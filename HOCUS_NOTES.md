@@ -967,3 +967,38 @@ run-ahead 0 vs 1 identical (E2L4, wide).
   in an `ubuntu:22.04` container (glibc 2.35, SDL 2.0.20), so the program runs on Ubuntu / Pop!_OS 22.04 and newer;
   the job prints the newest glibc version the program needs.  All sources compile against SDL 2.0.20; the one newer
   name (`SDL_HINT_WINDOWS_DPI_AWARENESS`, 2.24) is now passed as its string.
+
+## 56. Lattice name and icon, cursor, save speed, crash fix, limiter, Turbo fire (2026-12-04)
+
+* **Name / icon.**  The program is `lattice` / `lattice.exe` (Makefile target, workflow artifacts `lattice-linux`,
+  `lattice-windows`, release zips `lattice-linux.zip` / `lattice-windows.zip`).  `res/lattice_icon.png` (16 x 16, Paul's)
+  -> `res/lattice.ico` (16, 32, 48, 64, 128, 256 px, nearest-neighbour, every size an exact pixel enlargement) and
+  `res/lattice.rc`; Windows links it via `windres` (workflow; Makefile on Windows_NT).  `src/icon.c` (generated) holds the
+  16 x 16 RGBA for `SDL_SetWindowIcon`, scaled 4x with hard edges (window / taskbar on every platform).  The window title
+  is still "Hocus Pocus".
+* **Mouse pointer.**  Hidden after 3 s without mouse movement (or a click) while desktop-fullscreen; shown on movement
+  and in a window (`pump`).
+* **Game speed with saves.**  `save1_speed`..`save9_speed` in HOCUS.CFG (`g_port.slot_speed`, -1 = unknown): written
+  on save, applied on restore; HOCUS.SAV keeps the DOS layout; older saves keep the current speed.
+* **Crash: E1L5 (and E4L1).**  A spawn trigger's unused slot can point at a cell holding no enemy: E1L5 trigger 124 slot 3
+  -> cell 13340 = trigger 125 ("definition 19"); E4L1 trigger 121 slots 1, 2 -> cells 13875 / 13877 = 38 ("definition
+  -68").  The original (0BA5:2E9D) has no range check: it spawns past the level's definitions (only 0..5 have sprite
+  sheets, slots 4..9) and draws an unloaded sheet - garbage in DOS, a SEGV in `blit` (sprite.c) here, reproduced with
+  AddressSanitizer by queuing cell 13340 at E1L5's start.  `enemy_spawn_pending` now spawns only definitions 0..5 that the
+  level has, and drops any other entry (as a spawn would have freed it).  A scan of all 36 levels: these 3 slots are the
+  only bad ones; every enemy cell uses definitions 0..4.
+* **Clipping.**  Measured over 120 s per song at full music volume: General MIDI clipped up to 4.8 % of samples (song 604),
+  the FM music up to 9 % (song 607; FM had the same issue, from its x3 gain); at the default volume (192) song 607 still
+  reached full scale.  The mix (effects + music) is now float (`music_render_f`, `gm_render` float) through a look-ahead
+  limiter (`limiter.c`: 2 ms look-ahead, -0.3 dBFS ceiling, ~150 ms release) before 16-bit: no clipping at any volume;
+  songs that never reached the ceiling pass bit-exact (2 ms later).  At full volume the loudest songs are limited most of
+  the time (up to 6-10 dB); at the default volume rarely (song 607: 1.5 % of samples, <= 1.3 dB).
+* **Turbo fire.**  `turbo_keyboard` / `turbo_controller` (HOCUS.CFG), toggled on the Keyboard / Controller Settings screens
+  (bottom row, opposite "Reset to defaults", which resets bindings only).  `g_turbo_fire` (frame.h) = Fire held by a
+  source of a device with turbo on (`turbo_update` in main_sdl.c, keyboard sources = words 1.., pad = word 0).  In
+  `frame_controls` (normal play only, not demos): while the real fire key is held, a fresh press every `TURBO_TICKS` (2)
+  ticks; each press still only fires when the game allows a bolt (`count < mana`), so it can't exceed the game's limits.
+  `g_turbo_count` is saved with the game state: run-ahead 0 mispredictions over 797 ticks with turbo.  E1L2, Fire held
+  300 frames: 1 bolt without turbo, 30 with (keyboard and pad alike), 31 with the rapid-fire potion (mana is the cap).
+* **Menu.**  "Keyboard settings" / "Controller settings" (were "... remap"); screen titles likewise.
+* **Tests.**  `--turbo` (both devices on).
