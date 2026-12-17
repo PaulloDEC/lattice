@@ -353,7 +353,7 @@ void player_draw(void)
 }
 
 /* ---- death / level complete countdowns: 0BA5:4E8B..50B1 ------------------------------------------------------------ */
-static void default_event(int ev) { if (ev == 2) enemy_kill_all(); }
+static void default_event(int ev) { if (ev == 1) input_release_held(); if (ev == 2) enemy_kill_all(); }
 static event_fn s_event = default_event;
 void frame_set_event_hook(event_fn fn) { s_event = fn ? fn : default_event; }
 

@@ -27,6 +27,15 @@ void input_init_defaults(void)
     memcpy(g_binding, d, sizeof d);
 }
 
+void input_release_held(void)                 /* 1392:0195 */
+{
+    g_in.scroll_down = g_in.scroll_up = g_in.esc = g_in.jump = g_in.fire = 0;
+    g_in.right = g_in.left = g_in.down = g_in.up = g_in.up2 = 0;
+    g_in.latch_fire = g_in.latch_jump = g_in.latch_up = 1;
+    g_in.hot_v = g_in.hot_c = g_in.f1 = g_in.f10 = g_in.f3 = g_in.f2 = 0;   /* (not S / M) */
+    g_in.pause = 0;
+}
+
 void input_reset(void)
 {
     g_in.up = g_in.up2 = g_in.down = g_in.left = g_in.right = 0;

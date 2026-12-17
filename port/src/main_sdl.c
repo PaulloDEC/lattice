@@ -344,6 +344,9 @@ static void vb_set(int vb, int src, int down)
     int was = vb_held(vb);
     if (down) s_vb_src[vb][src >> 6] |= 1ull << (src & 63); else s_vb_src[vb][src >> 6] &= ~(1ull << (src & 63));
     if (vb == VB_FIRE) turbo_update();
+    /* Death / level complete countdown: the game releases every held input as it starts (1392:0195); a NEW press of a game
+     * action until it ends is ignored too (the original's keyboard still took one; its joystick code ignores input then). */
+    if (!was && vb_held(vb) && vb <= VB_LOOKDN && (g_lv.death_timer || g_lv.finish_timer)) return;
     if (was != vb_held(vb)) vb_emit(vb, !was);
 }
 static void input_release_all(void)

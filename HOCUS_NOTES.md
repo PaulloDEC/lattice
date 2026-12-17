@@ -1002,3 +1002,17 @@ run-ahead 0 vs 1 identical (E2L4, wide).
   300 frames: 1 bolt without turbo, 30 with (keyboard and pad alike), 31 with the rapid-fire potion (mana is the cap).
 * **Menu.**  "Keyboard settings" / "Controller settings" (were "... remap"); screen titles likewise.
 * **Tests.**  `--turbo` (both devices on).
+
+## 57. Moving and shooting during the death / level-complete countdown (2026-12-18)
+
+* **Cause.**  1392:0195, which the countdowns call as they start (0BA5:4EA5 death, 0BA5:4FFF level complete), is not
+  "stop the level music" as frame.h said: it clears every held input flag (scroll, Esc, jump, fire, left / right / down /
+  up / up2), re-arms the fire / jump / up latches and clears V, C, F1, F10, F3, F2 and pause (not S, M).  The port's
+  default event hook ignored event 1, so a key held at death or level end kept walking / firing for the whole countdown.
+  The differential tests stub 0195 on the original side and hook event 1 on the port side, so they never saw it.
+* **Fix.**  `input_release_held()` (input.c) = 1392:0195; the default event hook calls it for event 1.  Beyond the
+  original: until the countdown ends, a NEW press of a game action (left .. look down; not Pause / Menu) is ignored in
+  `vb_set` (main_sdl.c).  The original's keyboard still accepted one (its joystick code ignores input in the countdown).
+  Turbo fire stops with it (the fire latch is re-armed).
+* **Checked** (E1L2, player killed / level completed at a fixed frame): before - 15 px walked holding Right from before,
+  30 px with a fresh press, 1 bolt (3 with turbo) during the countdown; after - 0 px, 0 bolts in all cases.

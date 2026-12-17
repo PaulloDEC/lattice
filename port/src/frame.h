@@ -74,8 +74,8 @@ void frame_set_blit_hook(blit_fn fn);
 /* 0BA5:50B1..53FF: draw the player (frame choice, blink when invulnerable / potion, teleport animation), the item-4
  * sparkles, the shot-counter icons above the player and the shield countdown. */
 void player_draw(void);
-/* External routines called by the level loop: 1 = 1392:0195 (stops the level music), 2 = 0BA5:01B6 (destroy every enemy).
- * The default hook ignores 1 and calls enemy_kill_all() for 2. */
+/* External routines called by the level loop: 1 = 1392:0195 (releases every held input: input_release_held - earlier
+ * mislabelled "stops the level music"), 2 = 0BA5:01B6 (destroy every enemy).  The default hook calls those two. */
 typedef void (*event_fn)(int ev);
 void frame_set_event_hook(event_fn fn);
 /* 0BA5:4E8B..50B1: start / run the death countdown (health 0) and the level-complete countdown (all crystals

@@ -71,7 +71,8 @@ typedef void (*input_cheat_cb)(uint16_t sum);
 void input_set_cheat_callback(input_cheat_cb cb);
 
 void input_init_defaults(void);   /* default bindings: arrows, Ctrl, Alt, PgUp/PgDn */
-void input_reset(void);           /* original 1392:0195 */
+void input_reset(void);
+void input_release_held(void);  /* 1392:0195: every held action / hotkey flag off, the press latches re-armed (death, level end) */           /* original 1392:0195 */
 void input_scancode(uint8_t sc);  /* one byte from the keyboard (ISR body) */
 void input_action(int action, int down); /* controller/mouse injection */
 #endif
