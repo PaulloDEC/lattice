@@ -1,4 +1,4 @@
-<img height="160" alt="lattice_logo" src="https://github.com/user-attachments/assets/b8bc7ea3-657f-4d89-a3fa-29b80203dda4" />
+<img height="200" align="center" alt="lattice_logo" src="https://github.com/user-attachments/assets/6d5d48ba-4230-488c-ab43-b0a14f43bfe7" />
 
 # Lattice - An Enhanced PC Port of "Hocus Pocus"
 
