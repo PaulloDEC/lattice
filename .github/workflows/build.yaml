@@ -91,6 +91,21 @@ jobs:
           done
           ls -la *.dll
 
+      # The licence files of the MSYS2 packages those DLLs come from (SDL2, SDL3, libiconv, ...), into licenses/<package>/
+      - name: Collect DLL licences
+        shell: msys2 {0}
+        working-directory: port
+        run: |
+          mkdir -p licenses
+          for d in *.dll; do
+            pkg=$(pacman -Qqo "/ucrt64/bin/$d" 2>/dev/null) || continue
+            name=${pkg#mingw-w64-ucrt-x86_64-}
+            for f in $(pacman -Qlq "$pkg" | grep '/share/licenses/' | grep -v '/$'); do
+              mkdir -p "licenses/$name"; cp "$f" "licenses/$name/"
+            done
+          done
+          find licenses -type f
+
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
@@ -98,6 +113,7 @@ jobs:
           path: |
             port/lattice.exe
             port/*.dll
+            port/licenses/
             port/GeneralUser-GS.sf2
             port/GeneralUser-GS-LICENSE.txt
 
@@ -130,14 +146,16 @@ jobs:
 
           cp artifacts/lattice-windows/lattice.exe win_bundle/lattice.exe
           cp artifacts/lattice-windows/*.dll win_bundle/
+          if [ -d artifacts/lattice-windows/licenses ]; then cp -r artifacts/lattice-windows/licenses win_bundle/; else mkdir -p win_bundle/licenses; fi
 
           # General MIDI music: the SoundFont and its licence go next to the program in both downloads
           for b in win_bundle linux_bundle; do
             cp port/GeneralUser-GS.sf2 port/GeneralUser-GS-LICENSE.txt $b/
+            cp LICENSE LICENSE-ART.md THIRD_PARTY_NOTICES.md $b/      # Lattice's own licences and the third-party notices
           done
 
-          (cd win_bundle && zip -r ../release_assets/lattice-windows.zip lattice.exe *.dll GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt)
-          (cd linux_bundle && zip -r ../release_assets/lattice-linux.zip lattice GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt)
+          (cd win_bundle && zip -r ../release_assets/lattice-windows.zip lattice.exe *.dll GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt LICENSE LICENSE-ART.md THIRD_PARTY_NOTICES.md licenses)
+          (cd linux_bundle && zip -r ../release_assets/lattice-linux.zip lattice GeneralUser-GS.sf2 GeneralUser-GS-LICENSE.txt LICENSE LICENSE-ART.md THIRD_PARTY_NOTICES.md)
           ls -la release_assets/
 
       - name: Create Release and upload binaries
